@@ -50,3 +50,4 @@
 - Complete ER diagram and metrics documentation
 - Add visualizations to notebook
 - Validate data pipeline with production data
+
