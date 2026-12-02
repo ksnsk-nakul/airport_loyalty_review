@@ -16,8 +16,6 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
-*.csv
-!data/lookups/*.csv
 *.parquet
 *.sqlite
 *.sqlite3
