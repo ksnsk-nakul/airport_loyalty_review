@@ -19,10 +19,10 @@ DATA extraction from dataset
 """
 def load_raw_data() -> tuple[pd.DataFrame, pd.DataFrame]:
     customer_data_raw = pd.read_csv(
-        os.path.join(os.path.dirname(__file__), "..", "data",'raw', "Customer Loyalty History.csv")
+        os.path.join(os.path.dirname(__file__), "..", "data",'raw', "raw_customers.csv")
     )
     flight_data_raw = pd.read_csv(
-        os.path.join(os.path.dirname(__file__), "..", "data",'raw', "Customer Flight Activity.csv")
+        os.path.join(os.path.dirname(__file__), "..", "data",'raw', "raw_flights.csv")
     )
 
     return customer_data_raw,flight_data_raw
@@ -30,10 +30,10 @@ def load_raw_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 """
 Cleaning Data from Raw data 
 """
-def clean_raw_data(customer,flight) -> tuple[pd.DataFrame, pd.DataFrame]:
-    customer_clean_data = customer.copy()
+def clean_raw_data(customer_clean_data,flight_clean_data) -> tuple[pd.DataFrame, pd.DataFrame]:
     customer_clean_data.columns = customer_clean_data.columns.str.strip().str.lower().str.replace(' ', '_')
-    customer_clean_data.salary.fillna(0)
+    print(customer_clean_data.head(),customer_clean_data.columns)
+    customer_clean_data['salary'].fillna(0)
     customer_clean_data['enrollment_date'] = pd.to_datetime(
         customer_clean_data.enrollment_year.astype("str")
         + "-"
@@ -43,21 +43,33 @@ def clean_raw_data(customer,flight) -> tuple[pd.DataFrame, pd.DataFrame]:
     customer_clean_data['is_cancelled'] = np.where(
         customer_clean_data.cancellation_year.isna(),1,0
     )
-    customer_clean_data['is_promotion_enrolled'] = np.where(
-        customer_clean_data.enrollment_type == "2018 Promotion",1,0
+    customer_clean_data['member_type'] = np.where(
+        customer_clean_data.enrollment_type == "2018 Promotion","Promo","Standard"
+    )
+    promo_duration = {
+        "start": "2018-02-01",
+        "end": "2018-04-30"
+    }
+    customer_clean_data['is_in_promotion_window'] = np.where(
+        (promo_duration['start'] <= customer_clean_data.enrollment_date)
+        & (customer_clean_data.enrollment_date <= promo_duration['end']),
+        1,0
     )
     customer_clean_data['is_summer_enrollment'] = np.where(
         (5 < customer_clean_data.enrollment_month) & (customer_clean_data.enrollment_month < 9),
         1,0
     )
 
-    flight_clean_data = flight.copy()
     flight_clean_data.columns = flight_clean_data.columns.str.strip().str.lower().str.replace(' ', '_')
     flight_clean_data['date'] = pd.to_datetime(
         flight_clean_data.year.astype("str")
         + "-"
         + flight_clean_data.month.astype("str")
         + "-01"
+    )
+    flight_clean_data['is_in_summer'] = np.where(
+        (flight_clean_data.year == 2018) & (flight_clean_data.month.isin([6,7,8])),
+        1,0
     )
 
 
@@ -66,8 +78,23 @@ def clean_raw_data(customer,flight) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def main() -> None:
     raw_customer, raw_flight = load_raw_data()
-    clean_customer, clean_flight = clean_raw_data(customer= raw_customer,flight= raw_flight)
-    print(clean_customer.head(),clean_flight.head(), sep="\n")
+    customers, flights = clean_raw_data(raw_customer, raw_flight)
+    print("Total customers:", len(customers))
+    print("Unique loyalty numbers:", customers["loyalty_number"].nunique())
+    print("Total flight rows:", len(flights))
+    print("Missing values in customers:\n", customers.isna().sum())
+    print("Missing values in flights:\n", flights.isna().sum())
+
+    # Save clean files for Tableau
+    customers.to_csv(
+        os.path.join(os.path.dirname(__file__), "..", "data", 'processed', "clean_customers.csv"),
+        index=False
+    )
+    flights.to_csv(
+        os.path.join(os.path.dirname(__file__), "..", "data", 'processed', "clean_flights.csv"),
+        index=False
+    )
+    print("Done! Clean files saved.")
 
     return
 
